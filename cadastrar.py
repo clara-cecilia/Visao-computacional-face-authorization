@@ -1,204 +1,168 @@
-﻿from contextlib import closing
+"""
+"""
+import json
+import sys
 from pathlib import Path
-import re
-import sqlite3
 
 import cv2
-import mediapipe as mp
+import face_recognition
 
 
-BASE = Path(__file__).resolve().parent
-PASTA_ROSTOS = BASE / "rostos"
-BANCO = BASE / "cadastros.sqlite3"
-FORMATO_CPF = r"(?:[0-9]{11}|[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2})"
+# pasta que salva os rostos
+PASTA_ROSTOS = Path(__file__).resolve().parent / "rostos"
+
+# Fica dentro de rostos
+ARQUIVO_CADASTROS = PASTA_ROSTOS / "cadastros.json"
+
+JANELA = "Cadastro Facial"
 
 
-def digito_verificador(digitos):
-    pesos = range(len(digitos) + 1, 1, -1)
-    soma = sum(int(digito) * peso for digito, peso in zip(digitos, pesos))
-    return str((soma * 10) % 11 % 10)
+def nome_valido(texto):
+    """Aceita letras (com acento), espaço, hífen e apóstrofo. Recusa números e símbolos."""
+    if not texto or not any(caractere.isalpha() for caractere in texto):
+        return False
+    permitidos = " -'"
+    return all(caractere.isalpha() or caractere in permitidos for caractere in texto)
 
 
-def normalizar_cpf(entrada):
-    if not entrada.strip():
-        raise ValueError("O CPF é obrigatório.")
-    if not re.fullmatch(FORMATO_CPF, entrada):
-        raise ValueError("CPF inválido. Use 11 dígitos ou o formato XXX.XXX.XXX-XX.")
+def cpf_valido(cpf):
+    """Confere o tamanho e os dois dígitos verificadores do CPF."""
+    if len(cpf) != 11 or not (cpf.isascii() and cpf.isdigit()):
+        return False
+    # Sequências como 11111111111 passam na conta, mas não são CPFs válidos.
+    if cpf == cpf[0] * 11:
+        return False
 
-    cpf = entrada.replace(".", "").replace("-", "")
-    if (len(set(cpf)) == 1
-            or digito_verificador(cpf[:9]) != cpf[9]
-            or digito_verificador(cpf[:10]) != cpf[10]):
-        raise ValueError("CPF inválido. Confira os dígitos informados.")
-    return cpf
-
-
-def caminho_foto(nome):
-    return PASTA_ROSTOS / (nome + ".jpg")
+    for tamanho in (9, 10):
+        soma = sum(int(cpf[i]) * (tamanho + 1 - i) for i in range(tamanho))
+        digito = soma * 10 % 11 % 10
+        if digito != int(cpf[tamanho]):
+            return False
+    return True
 
 
-def cpf_cadastrado(banco, cpf):
-    consulta = banco.execute("SELECT nome FROM pessoas WHERE cpf = ?", (cpf,))
-    pessoa = consulta.fetchone()
-    return pessoa is not None and caminho_foto(pessoa[0]).exists()
+def carregar_cadastros():
+    """Lê os cadastros salvos, no formato {cpf: {"nome": ..., "foto": ...}}."""
+    if not ARQUIVO_CADASTROS.exists():
+        return {}
+    return json.loads(ARQUIVO_CADASTROS.read_text(encoding="utf-8"))
 
 
-def solicitar_cpf(banco):
+def salvar_cadastro(cadastros, nome, cpf, foto):
+    """Grava a foto e os dados da pessoa. Se os dados falharem, remove a foto."""
+    caminho = PASTA_ROSTOS / f"{nome}.jpg"
+    caminho.write_bytes(foto)
+    try:
+        novos = {**cadastros, cpf: {"nome": nome, "foto": caminho.name}}
+        ARQUIVO_CADASTROS.write_text(
+            json.dumps(novos, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+    except OSError:
+        caminho.unlink(missing_ok=True)
+        raise
+    return caminho
+
+
+def solicitar_nome():
     while True:
-        try:
-            cpf = normalizar_cpf(input("Digite o CPF da pessoa: "))
-        except ValueError as erro:
-            print(erro)
+        # split/join remove espaços repetidos
+        nome = " ".join(input("Digite o nome da pessoa: ").split())
+
+        if not nome_valido(nome):
+            print("Nome inválido! Use apenas letras, sem números ou caracteres especiais.")
+        elif (PASTA_ROSTOS / f"{nome}.jpg").exists():
+            print("Já existe uma pessoa cadastrada com esse nome.")
+        else:
+            return nome
+
+
+def solicitar_cpf(cadastros):
+    while True:
+        cpf = input("Digite o CPF da pessoa (somente números): ").strip()
+
+        if not cpf_valido(cpf):
+            print("CPF inválido! Confira os 11 dígitos e digite apenas números.")
+        elif cpf in cadastros:
+            print("Este CPF já está cadastrado.")
+        else:
+            return cpf
+
+
+def contar_rostos(foto):
+    #Conta os rostos na foto
+    imagem = cv2.imdecode(foto, cv2.IMREAD_COLOR)
+    rgb = cv2.cvtColor(imagem, cv2.COLOR_BGR2RGB)
+    return len(face_recognition.face_encodings(rgb))
+
+
+def capturar_foto(camera):
+    #Retorna a foto em JPEG (bytes), ou None se o cadastro for cancelado."""
+    print("Posicione o rosto na câmera.")
+    print("Pressione ESPAÇO para capturar a foto.")
+    print("Pressione Q para cancelar.")
+
+    while True:
+        sucesso, frame = camera.read()
+        if not sucesso:
+            print("Erro ao capturar imagem.")
+            return None
+
+        cv2.imshow(JANELA, frame)
+        tecla = cv2.waitKey(1) & 0xFF
+
+        # Cancelar com Q ou fechando a janela
+        fechada = cv2.getWindowProperty(JANELA, cv2.WND_PROP_VISIBLE) < 1
+        if tecla in (ord("q"), ord("Q")) or fechada:
+            print("Cadastro cancelado.")
+            return None
+
+        if tecla not in (ord("a"), ord("A"), ord(" ")):
             continue
 
-        if not cpf_cadastrado(banco, cpf):
-            return cpf
-        print("CPF já cadastrado. Digite outro CPF.")
+        sucesso, foto = cv2.imencode(".jpg", frame)
+        if not sucesso:
+            print("Não foi possível codificar a foto.")
+            continue
+
+        quantidade = contar_rostos(foto)
+        if quantidade == 0:
+            print("Nenhum rosto encontrado. Ajuste a posição e tente de novo.")
+        elif quantidade > 1:
+            print("Mais de um rosto na imagem. Deixe apenas uma pessoa e tente de novo.")
+        else:
+            return foto.tobytes()
 
 
-def validar_rosto(frame, detector_rostos, detector_maos):
-    rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-    rostos = detector_rostos.process(rgb).detections or []
-    if len(rostos) != 1:
-        return "Posicione apenas um rosto de frente para a câmera."
+def main():
+    PASTA_ROSTOS.mkdir(exist_ok=True)
 
-    rosto = rostos[0].location_data.relative_bounding_box
-    esquerda, topo = rosto.xmin, rosto.ymin
-    direita = esquerda + rosto.width
-    base = topo + rosto.height
-    if esquerda < 0 or topo < 0 or direita > 1 or base > 1:
-        return "Mantenha o rosto inteiro dentro da imagem."
+    try:
+        cadastros = carregar_cadastros()
+    except ValueError:
+        print(f"O arquivo {ARQUIVO_CADASTROS} está corrompido. Corrija-o antes de cadastrar.")
+        return 1
 
-    maos = detector_maos.process(rgb).multi_hand_landmarks or []
-    for mao in maos:
-        xs = [ponto.x for ponto in mao.landmark]
-        ys = [ponto.y for ponto in mao.landmark]
-        if min(xs) < direita and max(xs) > esquerda and min(ys) < base and max(ys) > topo:
-            return "Afaste a mão do rosto e tente novamente."
-    return None
+    nome = solicitar_nome()
+    cpf = solicitar_cpf(cadastros)
 
-
-def capturar_foto():
     camera = cv2.VideoCapture(0)
     try:
         if not camera.isOpened():
             print("Não foi possível acessar a webcam.")
-            return None
-
-        print("Posicione o rosto na câmera.")
-        print("Pressione ESPAÇO para capturar a foto ou Q para cancelar.")
-        with (
-            mp.solutions.face_detection.FaceDetection() as detector_rostos,
-            mp.solutions.hands.Hands(static_image_mode=True) as detector_maos,
-        ):
-            while True:
-                sucesso, frame = camera.read()
-                if not sucesso:
-                    print("Erro ao capturar imagem.")
-                    return None
-
-                cv2.imshow("Cadastro Facial", frame)
-                tecla = cv2.waitKey(1) & 0xFF
-                if tecla in (ord("a"), ord(" ")):
-                    erro = validar_rosto(frame, detector_rostos, detector_maos)
-                    if erro:
-                        print(erro)
-                        continue
-                    sucesso, dados = cv2.imencode(".jpg", frame)
-                    if sucesso:
-                        return dados.tobytes()
-                    print("Não foi possível codificar a foto.")
-                    return None
-
-                if tecla in (ord("q"), ord("Q")) or cv2.getWindowProperty(
-                    "Cadastro Facial", cv2.WND_PROP_VISIBLE
-                ) < 1:
-                    print("Cadastro cancelado.")
-                    return None
-    except cv2.error:
-        print("Erro ao capturar imagem.")
-        return None
+            return 1
+        foto = capturar_foto(camera)
     finally:
         camera.release()
         cv2.destroyAllWindows()
 
-
-def salvar_cadastro(banco, nome, cpf, foto, caminho):
-    foto_criada = False
-    try:
-        with banco:
-            # Adquire o bloqueio de escrita antes de conferir a foto anterior.
-            banco.execute("BEGIN IMMEDIATE")
-            if not cpf_cadastrado(banco, cpf):
-                # A exclusão da foto deixa o registro antigo no SQLite.
-                # Substitui esse registro apenas se o novo cadastro for salvo.
-                banco.execute("DELETE FROM pessoas WHERE cpf = ?", (cpf,))
-            banco.execute(
-                "INSERT INTO pessoas (cpf, nome, foto) VALUES (?, ?, ?)",
-                (cpf, nome, foto),
-            )
-            with caminho.open("xb") as arquivo:
-                foto_criada = True
-                arquivo.write(foto)
-    except BaseException:
-        # Se a gravação falhar, a transação é revertida e a foto é removida.
-        if foto_criada:
-            caminho.unlink()
-        raise
-
-
-def cadastrar(banco, nome, caminho):
-    banco.execute("""
-        CREATE TABLE IF NOT EXISTS pessoas (
-            cpf TEXT PRIMARY KEY NOT NULL,
-            nome TEXT NOT NULL,
-            foto BLOB NOT NULL
-        )
-    """)
-    cpf = solicitar_cpf(banco)
-    foto = capturar_foto()
     if foto is None:
-        return
+        return 0
 
-    PASTA_ROSTOS.mkdir(exist_ok=True)
-    while True:
-        try:
-            salvar_cadastro(banco, nome, cpf, foto, caminho)
-        except sqlite3.IntegrityError:
-            if not cpf_cadastrado(banco, cpf):
-                raise
-            print("CPF já cadastrado. Digite outro CPF.")
-            cpf = solicitar_cpf(banco)
-        except FileExistsError:
-            print("Já existe uma pessoa cadastrada com esse nome.")
-            return
-        else:
-            print("Cadastro salvo.")
-            return
-
-
-def main():
-    nome = input("Digite o nome da pessoa: ").strip()
-    if not nome:
-        print("O nome é obrigatório.")
-        return
-    if any(caractere in nome for caractere in '<>:"/\\|?*'):
-        print("Nome inválido para o arquivo da foto.")
-        return
-
-    caminho = caminho_foto(nome)
-    if caminho.exists():
-        print("Já existe uma pessoa cadastrada com esse nome.")
-        return
-
-    try:
-        with closing(sqlite3.connect(BANCO)) as banco:
-            cadastrar(banco, nome, caminho)
-    except (sqlite3.Error, OSError):
-        print("Não foi possível salvar o cadastro. Verifique o banco e a pasta de fotos.")
-    except (EOFError, KeyboardInterrupt):
-        print("\nCadastro cancelado.")
+    caminho = salvar_cadastro(cadastros, nome, cpf, foto)
+    print(f"Cadastro realizado com sucesso para {nome}!")
+    print(f"Foto salva em: {caminho}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
