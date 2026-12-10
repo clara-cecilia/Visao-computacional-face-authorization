@@ -66,7 +66,7 @@ def reconhecer_rosto(frame, rostos_conhecidos, nomes_conhecidos):
 
     distancias = face_recognition.face_distance(rostos_conhecidos, codificacoes[0])
     melhor_indice = distancias.argmin()
-    if distancias[melhor_indice] <= 0.50:
+    if distancias[melhor_indice] <= 0.30:
         return posicao, nomes_conhecidos[melhor_indice], True
 
     return posicao, None, False
