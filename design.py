@@ -10,6 +10,8 @@ import numpy as np
 import customtkinter as ctk
 from PIL import Image, ImageDraw, ImageFont
 
+from sons import tocar_resultado
+
 
 BASE = Path(__file__).resolve().parent
 FUNDO_IMAGEM = BASE / "assets" / "images" / "fundo_catracas.png"
@@ -87,6 +89,7 @@ class TerminalAcesso(ctk.CTkFrame):
         self.resultado_acesso = None
         self._inicio_identificacao = None
         self._chave_identificacao = None
+        self._som_tocado = False
         self._mensagem_erro = None
 
         if not FUNDO_IMAGEM.is_file():
@@ -454,7 +457,7 @@ class TerminalAcesso(ctk.CTkFrame):
         self.atualizar_camera()
 
     def mensagem_acesso(self, detectado, agora=None):
-        """Controla somente a apresentação visual da identificação."""
+        """Define a mensagem exibida e toca o som quando sai o resultado."""
         neutro = (255, 255, 255, 255)
         agora = monotonic() if agora is None else agora
 
@@ -470,6 +473,7 @@ class TerminalAcesso(ctk.CTkFrame):
         if self._inicio_identificacao is None or chave != self._chave_identificacao:
             self._inicio_identificacao = agora
             self._chave_identificacao = chave
+            self._som_tocado = False
 
         decorrido = agora - self._inicio_identificacao
         if decorrido < 1:
@@ -478,7 +482,14 @@ class TerminalAcesso(ctk.CTkFrame):
             return "Identificando...", "Aguarde a verificação facial", neutro
 
         # O resultado permanece visível enquanto o mesmo rosto está presente.
-        if self.resultado_acesso is True and self.nome_identificado:
+        identificado = self.resultado_acesso is True and bool(self.nome_identificado)
+
+        # O som toca uma única vez por identificação.
+        if not self._som_tocado:
+            self._som_tocado = True
+            tocar_resultado(identificado)
+
+        if identificado:
             return f"Bem-vindo(a), {self.nome_identificado}!", "Acesso liberado", (50, 255, 128, 255)
         return "Pessoa não reconhecida", "Acesso negado", (255, 100, 100, 255)
 

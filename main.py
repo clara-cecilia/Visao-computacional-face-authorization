@@ -14,7 +14,7 @@ def corrigir_nome(nome):
     if "Ã" not in nome and "Â" not in nome:
         return nome
     try:
-        return nome.encode("cp1252").decode("utf-8")
+        return nome.encode("cp1252").decode("utf-8") 
     except (UnicodeEncodeError, UnicodeDecodeError):
         return nome
 
@@ -79,3 +79,8 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+
+
+

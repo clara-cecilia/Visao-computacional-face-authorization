@@ -1,202 +1,173 @@
-# Sistema de Reconhecimento Facial
+# FaceAccess: Sistema de Reconhecimento Facial
 
-Projeto acadêmico desenvolvido para a disciplina de Visão Computacional, utilizando Python, Dlib e OpenCV para detecção e reconhecimento facial por meio de uma webcam.
+Projeto acadêmico da disciplina de Visão Computacional, desenvolvido em Python com OpenCV, Dlib e Face Recognition.
 
-O sistema permite cadastrar pessoas através de fotografias capturadas pela câmera e identificar rostos previamente cadastrados durante a execução do reconhecimento facial.
+O sistema simula um terminal de controle de acesso: cadastra pessoas pela webcam e, ao reconhecer um rosto cadastrado, exibe a mensagem de acesso liberado e toca um som.
 
 ## 1. Funcionalidades
 
-- Cadastro de pessoas por meio da webcam.
-- Armazenamento das fotografias cadastradas.
-- Detecção facial em tempo real.
-- Reconhecimento de pessoas previamente cadastradas.
-- Identificação de rostos não cadastrados como "Desconhecido".
-- Exibição dos resultados com caixas delimitadoras.
+- Cadastro com nome, CPF e fotografia.
+- Validação do CPF pelos dígitos verificadores.
+- Bloqueio de nomes e CPFs já cadastrados.
+- Verificação de que a foto tem exatamente um rosto antes de salvar.
+- Reconhecimento facial em tempo real, uma pessoa por vez.
+- Interface visual de terminal de acesso, com a pessoa exibida sobre a imagem das catracas.
+- Som de acesso liberado e de acesso negado.
 
 ## 2. Tecnologias utilizadas
 
 | Tecnologia | Finalidade |
 |---|---|
-| Python | Linguagem de programação |
-| Dlib | Biblioteca de visão computacional |
-| Face Recognition | Detecção e reconhecimento facial |
+| Python 3.12 (64 bits) | Linguagem de programação |
+| Face Recognition e Dlib | Detecção e reconhecimento facial |
 | OpenCV | Captura e processamento de imagens |
-| NumPy | Operações numéricas |
-| Matplotlib | Visualização de dados |
+| MediaPipe | Separação entre a pessoa e o fundo |
+| CustomTkinter | Interface gráfica |
+| Pillow e NumPy | Composição das imagens e operações numéricas |
+| winsound | Reprodução dos sons (já incluso no Python para Windows) |
 
 ## 3. Estrutura do projeto
 
 ```text
-Apresentação facial/
-│
-├── main.py
-├── cadastrar.py
-├── requirements.txt
-├── README.md
-│
-└── rostos/
-    ├── clara.jpg
-    ├── pessoa2.jpg
-    └── pessoa3.jpg
+Visao-computacional-face-authorization/
+├── main.py                  # Reconhecimento facial
+├── cadastrar.py             # Cadastro de pessoas
+├── abrir_terminal.py        # Janela do terminal
+├── design.py                # Interface visual
+├── sons.py                  # Sons do resultado
+├── instalar.bat             # Instala o ambiente
+├── cadastrar.bat            # Abre o cadastro
+├── iniciar.bat              # Abre o reconhecimento
+├── reconhecimento.bat       # Igual ao iniciar.bat
+├── requirements.txt         # Todas as dependências, exceto o Dlib
+├── requirements-visual.txt  # Dependências da interface
+├── assets/
+│   ├── images/              # Imagens da interface
+│   └── sons/                # identificado.wav e nao_identificado.wav
+├── modelos/                 # Modelo de detecção facial do OpenCV
+└── rostos/                  # Fotos e cadastros.json (criados no cadastro)
 ```
 
 ## 4. Pré-requisitos
 
-Antes de iniciar a instalação, é necessário possuir:
-
-- Windows 10 ou Windows 11.
-- Python.
-- Visual Studio Code.
-- Git instalado.
+- Windows 10 ou 11.
+- Python 3.12 de 64 bits.
+- Git, para clonar o repositório.
 - Webcam funcional.
-- Arquivo pré-compilado do Dlib disponibilizado pelo professor.
+- Arquivo `.whl` do Dlib disponibilizado pelo professor, com `cp312-cp312-win_amd64` no nome.
 
-**Importante:** o arquivo `.whl` do Dlib deve ser compatível com a versão do Python e a arquitetura do sistema operacional utilizados.
-
-## 5. Instalação e configuração
+## 5. Instalação
 
 ### 5.1. Obter o projeto
 
-Clone o repositório:
-
-```bash
-git clone URL_DO_REPOSITORIO
+```powershell
+git clone https://github.com/clara-cecilia/Visao-computacional-face-authorization.git
+cd Visao-computacional-face-authorization
 ```
 
-Entre na pasta:
+Caso tenha recebido o projeto em ZIP, extraia os arquivos e abra a pasta.
 
-```bash
-cd "Apresentação facial"
-```
-
-Caso tenha recebido o projeto em ZIP, extraia os arquivos e abra a pasta no VS Code.
-
-### 5.2. Criar o ambiente virtual
+### 5.2. Instalação automática (recomendada)
 
 ```powershell
-python -m venv .venv
+.\instalar.bat
 ```
 
-### 5.3. Ativar o ambiente virtual
+O instalador cria o ambiente virtual e instala as dependências. Quando solicitado, cole o caminho completo do arquivo `.whl` do Dlib.
+
+### 5.3. Instalação manual
+
+Crie e ative o ambiente virtual:
 
 ```powershell
+py -3.12 -m venv .venv
 .venv\Scripts\activate
 ```
 
-### 5.4. Instalar o Dlib
-
-O professor disponibilizou um arquivo pré-compilado da biblioteca Dlib, no formato `.whl`, para facilitar sua instalação no Windows.
-
-```
-
-Verifique se a instalação foi realizada:
-
-```powershell
-python -c "import dlib; print(dlib.__version__)"
-```
-
-### 5.5. Instalar as demais dependências
-
-Após instalar o Dlib, execute:
+Instale o Dlib, trocando o caminho pelo do seu arquivo:
 
 ```powershell
 python -m pip install --upgrade pip
+python -m pip install "C:\caminho\do\arquivo-dlib.whl"
 ```
 
-Em seguida:
+Instale as demais dependências:
 
 ```powershell
 python -m pip install -r requirements.txt
 ```
 
-**Observação:** a biblioteca `face_recognition_models` é obtida diretamente do GitHub. Por isso, é necessário ter o Git instalado e disponível no terminal.
-
-### 5.6. Verificar a instalação
-
-Execute:
+Verifique a instalação:
 
 ```powershell
-python -c "import cv2, dlib, face_recognition, face_recognition_models; print('Ambiente configurado com sucesso!')"
+python -c "import cv2, dlib, face_recognition, customtkinter, mediapipe; print('Ambiente configurado com sucesso!')"
 ```
 
-Se aparecer a mensagem de sucesso, as principais dependências foram carregadas corretamente.
+## 6. Como usar
 
-## 6. Como executar o projeto
-
-O projeto possui dois programas independentes.
-
-### 6.1. Cadastro facial
-
-Para cadastrar uma pessoa, execute:
+### 6.1. Cadastrar uma pessoa
 
 ```powershell
-python cadastrar.py
+.\cadastrar.bat
 ```
 
-O programa solicitará o nome da pessoa e abrirá a webcam.
+1. Digite o nome, usando apenas letras, espaços, hífen ou apóstrofo.
+2. Digite o CPF, somente números.
+3. Posicione o rosto diante da câmera.
+4. Pressione `ESPAÇO` ou `A` para tirar a foto.
 
-Passo a passo:
+Se a foto não tiver exatamente um rosto, o programa avisa e permite tentar de novo. Para cancelar, pressione `Q` ou feche a janela.
 
-1. Informe o nome da pessoa.
-2. Posicione o rosto diante da câmera.
-3. Pressione `a` para capturar a fotografia.
-4. A imagem será salva automaticamente na pasta `rostos/`.
+Para excluir um cadastro, apague a foto da pessoa na pasta `rostos/` e o registro dela em `rostos/cadastros.json`.
 
-Para cancelar, pressione `Q`.
-
-### 6.2. Reconhecimento facial
-
-Após realizar os cadastros, execute:
+### 6.2. Iniciar o reconhecimento
 
 ```powershell
-python main.py
+.\iniciar.bat
 ```
 
-O sistema realizará as seguintes operações:
+Posicione o rosto diante da câmera e aguarde cerca de 3 segundos. O terminal mostra um destes resultados:
 
-1. Carregará as fotografias cadastradas.
-2. Gerará as codificações faciais.
-3. Inicializará a webcam.
-4. Detectará os rostos presentes na imagem.
-5. Comparará os rostos encontrados com os cadastrados.
-6. Exibirá o nome da pessoa identificada ou "Desconhecido".
+| Resultado | Mensagem | Som |
+|---|---|---|
+| Pessoa cadastrada | "Bem-vindo(a), nome!" e "Acesso liberado" | Três notas subindo |
+| Pessoa não cadastrada | "Pessoa não reconhecida" e "Acesso negado" | Dois tons graves |
 
-Para encerrar a execução, pressione `Q`.
+Para encerrar, pressione `Q` ou `ESC`, ou feche a janela.
+
+As fotos são carregadas ao abrir o terminal. Depois de um novo cadastro, feche e abra o reconhecimento.
+
+### 6.3. Personalizar os sons
+
+- **Trocar:** substitua os arquivos em `assets/sons/`, mantendo os nomes e o formato `.wav`.
+- **Desligar:** mude `SONS_ATIVOS` para `False` em `sons.py`.
 
 ## 7. Funcionamento técnico
 
-O reconhecimento facial ocorre por meio de quatro etapas:
+1. **Detecção facial:** localiza o rosto na imagem.
+2. **Codificação facial:** transforma as características do rosto em uma representação numérica.
+3. **Comparação:** calcula a distância entre o rosto capturado e cada rosto cadastrado.
+4. **Identificação:** aceita o cadastro mais próximo se a distância for de até `0.50`.
 
-**Detecção facial:** identifica a localização dos rostos presentes na imagem.
+Esse limite não é uma porcentagem de confiança e pode ser ajustado em `main.py`. Valores menores tornam o reconhecimento mais rigoroso.
 
-**Codificação facial:** transforma as características do rosto em uma representação numérica.
+## 8. Problemas comuns
 
-**Comparação:** calcula a distância entre a codificação do rosto capturado e as codificações cadastradas.
-
-**Identificação:** verifica se a menor distância está dentro do limite estabelecido no código.
-
-O sistema utiliza inicialmente o limite de distância `0.50`, que pode ser ajustado durante os testes.
-
-Esse valor não representa uma porcentagem de confiança.
-
-## 8. Considerações sobre instalação
-
-O arquivo pré-compilado do Dlib não está incluído no `requirements.txt`, pois sua instalação é realizada separadamente, utilizando o arquivo `.whl` fornecido pelo professor.
-
-A compatibilidade do arquivo depende da versão do Python e da arquitetura do sistema.
-
-Recomenda-se utilizar a mesma versão do Python entre os integrantes do grupo para evitar problemas de instalação.
+| Problema | O que fazer |
+|---|---|
+| "Execute instalar.bat primeiro" | Execute `instalar.bat` antes dos outros programas |
+| Erro ao instalar o Dlib | Confirme que o Python é 3.12 de 64 bits e que o `.whl` é compatível |
+| "Não foi possível acessar a webcam" | Feche outros programas que estejam usando a câmera |
+| "Foto ignorada (esperado um rosto)" | Apague a foto indicada e o registro em `cadastros.json`, se houver, e cadastre a pessoa de novo |
+| "cadastros.json está corrompido" | Corrija o conteúdo do arquivo ou restaure uma cópia |
 
 ## 9. Privacidade e uso responsável
 
-As fotografias utilizadas devem ser obtidas com autorização das pessoas envolvidas.
-
-As imagens cadastradas são armazenadas localmente na pasta `rostos/`.
-
-O projeto possui finalidade acadêmica e experimental, não devendo ser utilizado como único mecanismo de autenticação ou identificação de pessoas.
+- As fotografias devem ser obtidas com autorização das pessoas envolvidas.
+- Fotos e CPFs ficam armazenados localmente, sem criptografia, na pasta `rostos/`.
+- A pasta `rostos/` está no `.gitignore`. Não envie fotos nem CPFs ao repositório.
+- O projeto tem finalidade acadêmica e não deve ser usado como único mecanismo de autenticação ou identificação.
 
 ---
 
 **Projeto acadêmico de Visão Computacional**
-
-Desenvolvido com Python, Dlib, Face Recognition e OpenCV.
